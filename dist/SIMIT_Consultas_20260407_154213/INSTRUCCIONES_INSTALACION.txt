@@ -1,0 +1,13 @@
+SIMIT Consultas — Instrucciones de instalacion
+
+1. Ejecute Instalar_SIMIT.bat
+2. El instalador copiara la app a:
+   %LOCALAPPDATA%\Programs\SIMIT_Consultas
+3. Creara un acceso directo en el escritorio
+4. Si Google Chrome no esta instalado, intentara instalarlo con winget
+5. Luego abra la app desde el acceso directo
+
+Notas:
+- No necesita instalar Python en el equipo destino
+- Distribuya la carpeta completa generada
+- Si winget no esta disponible, el instalador abrira la pagina de Chrome

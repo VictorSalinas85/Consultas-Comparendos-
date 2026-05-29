@@ -1,0 +1,217 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                    SIMIT RAIDER — Instrucciones de Instalación              ║
+║                    Unidad de Búsqueda Táctica v2.6                          ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  ARCHIVOS NECESARIOS (deben estar todos en la misma carpeta)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  simit_app.py          → Interfaz gráfica de la aplicación
+  simit_consultas.py    → Motor de consultas automáticas
+  simit.ico             → Ícono de la aplicación
+  ejecutar_simit.bat    → Lanzador con un doble clic
+  construir_exe.bat     → Genera el instalador .exe (opcional)
+  crear_icono.py        → Regenera el ícono (opcional)
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  REQUISITOS PREVIOS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  1. PYTHON 3.9 o superior
+     → Descarga: https://www.python.org/downloads/
+     → IMPORTANTE: Durante la instalación marca la casilla
+       "Add Python to PATH" antes de hacer clic en Install Now
+
+  2. GOOGLE CHROME
+     → Descarga: https://www.google.com/intl/es/chrome/
+     → Debe estar instalado en el PC donde se use la app
+     → La app descarga automáticamente el ChromeDriver correcto
+       (no necesitas instalarlo manualmente)
+
+  3. CONEXIÓN A INTERNET
+     → Requerida para consultar el portal SIMIT
+     → También para descargar ChromeDriver la primera vez
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  OPCIÓN A — USAR CON SCRIPT (modo desarrollador)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Paso 1. Copia los 6 archivos en cualquier carpeta de tu PC.
+          Ejemplo: C:\SIMIT_Raider\
+
+  Paso 2. Doble clic en ejecutar_simit.bat
+
+  Paso 3. La primera vez instalará las dependencias automáticamente:
+          - selenium
+          - pandas
+          - openpyxl
+          - webdriver-manager
+          Este proceso tarda 1-2 minutos según la velocidad de internet.
+
+  Paso 4. La ventana de la app se abre automáticamente.
+          La consola negra se cierra sola al terminar.
+
+  NOTA: Si al dar doble clic se abre un editor de texto en lugar
+        de ejecutarse, haz clic derecho → "Ejecutar como administrador"
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  OPCIÓN B — CREAR EXE INSTALABLE (recomendado para distribuir)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Paso 1. Asegúrate de tener Python instalado (ver Requisitos).
+
+  Paso 2. Doble clic en construir_exe.bat
+          El proceso tarda entre 3 y 8 minutos.
+          Se instalarán automáticamente: pillow y pyinstaller.
+
+  Paso 3. Al terminar se abre la carpeta:
+             dist\SIMIT_Consultas\
+
+  Paso 4. Esa carpeta contiene todo lo necesario para ejecutar la app.
+          Cópiala completa a cualquier PC.
+
+  Paso 5. En el PC destino, doble clic en SIMIT_Consultas.exe
+
+  QUÉ NECESITA EL PC DESTINO:
+  ✔ Google Chrome instalado
+  ✔ Conexión a internet
+  ✘ NO necesita Python instalado
+  ✘ NO necesita instalar dependencias
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  CÓMO USAR LA APLICACIÓN
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ── CONSULTA INDIVIDUAL ──────────────────────────────────────────────────────
+
+  1. Selecciona la pestaña "Consulta Individual"
+  2. Escribe la cédula, NIT o placa en el campo de texto
+  3. Presiona Enter o el botón CONSULTAR
+  4. El resultado aparece en el Registro de actividad
+  5. Al finalizar, haz clic en "Ver resultados" para abrir la carpeta
+     con el Excel resumen y los PDFs descargados
+
+  ── CARGA MASIVA ─────────────────────────────────────────────────────────────
+
+  1. Selecciona la pestaña "Carga Masiva (Excel)"
+  2. Prepara un archivo .xlsx con esta estructura:
+
+     ┌──────────────┐
+     │    valor     │  ← El nombre de la columna debe ser exactamente este
+     ├──────────────┤     (o: cedula / nit / placa / documento)
+     │  43878169    │
+     │  900123456   │
+     │  GKS123      │
+     │  ...         │
+     └──────────────┘
+
+     REGLAS IMPORTANTES:
+     • Una cédula/NIT/placa por fila
+     • Sin puntos, comas ni espacios en los números
+     • El archivo debe ser .xlsx (no .xls ni .csv)
+     • Máximo 500 registros por archivo
+
+  3. Haz clic en "Seleccionar archivo" y elige tu Excel
+  4. La app valida el archivo y muestra una vista previa
+  5. Haz clic en "INICIAR CONSULTAS"
+  6. Puedes minimizar la ventana — la consulta corre en segundo plano
+
+  ── CARPETA DE RESULTADOS ────────────────────────────────────────────────────
+
+  Al finalizar, se crea automáticamente una carpeta con este contenido:
+
+     resultado_simit_YYYYMMDD_HHMMSS\
+     ├── resumen_simit_YYYYMMDD_HHMMSS.xlsx   ← Resumen con todas las consultas
+     ├── paz_y_salvo\                          ← PDFs de paz y salvo
+     ├── estado_cuenta\                        ← PDFs de estado de cuenta
+     └── simit_run.log                         ← Registro completo de la sesión
+
+  El Excel de resumen contiene 4 hojas:
+  • resumen          → Una fila por consulta con totales
+  • comparendos_multas → Detalle de cada comparendo o multa
+  • acuerdos_pago    → Detalle de acuerdos de pago vigentes
+  • errores          → Consultas que fallaron con captura de pantalla
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  OPCIONES DE LA APP
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  ☑ Chrome en segundo plano (esquina superior derecha)
+    → Activado:  Chrome trabaja de forma invisible (recomendado)
+    → Desactivado: puedes ver Chrome mientras hace las consultas
+      (útil para diagnosticar problemas)
+
+  ⏹ DETENER
+    → Detiene el proceso después de terminar la consulta actual
+    → Los resultados hasta ese momento se guardan en el Excel
+
+  📁 Ver resultados
+    → Abre la carpeta de salida en el Explorador de Windows
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  SOLUCIÓN DE PROBLEMAS FRECUENTES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  PROBLEMA: El .bat no hace nada o se cierra muy rápido
+  SOLUCIÓN: Haz clic derecho en ejecutar_simit.bat
+            → "Ejecutar como administrador"
+
+  PROBLEMA: Error "Python no encontrado"
+  SOLUCIÓN: Reinstala Python desde https://www.python.org/downloads/
+            y marca "Add Python to PATH" durante la instalación.
+            Luego reinicia el PC.
+
+  PROBLEMA: Error "No se encontró simit_app.py"
+  SOLUCIÓN: Verifica que los 6 archivos estén en la MISMA carpeta.
+            No muevas solo el .bat a otro lugar.
+
+  PROBLEMA: Chrome se abre pero no carga la página SIMIT
+  SOLUCIÓN: Verifica tu conexión a internet.
+            Prueba abrir https://www.fcm.org.co/simit/#/estado-cuenta
+            manualmente en Chrome.
+
+  PROBLEMA: "ChromeDriver version mismatch" o error de versión
+  SOLUCIÓN: La app usa webdriver-manager que descarga el ChromeDriver
+            correcto automáticamente. Si persiste, actualiza Chrome
+            a la última versión.
+
+  PROBLEMA: La app se abre pero no consulta nada
+  SOLUCIÓN: Revisa el archivo simit_error.log en la carpeta de la app.
+            Contiene el detalle exacto del error.
+
+  PROBLEMA: Los PDFs no se descargan
+  SOLUCIÓN: Verifica que la carpeta de resultados no esté en OneDrive
+            con sincronización activa. Usa una carpeta local como
+            C:\SIMIT_Raider\ para evitar conflictos.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  NOTAS IMPORTANTES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  • Esta app consulta el portal público SIMIT (www.fcm.org.co).
+    No almacena ni comparte los datos consultados.
+
+  • Se recomienda no exceder 200 consultas por sesión para evitar
+    bloqueos temporales del portal SIMIT.
+
+  • Si el portal SIMIT cambia su diseño, algunas funciones pueden
+    dejar de funcionar. En ese caso contacta al desarrollador.
+
+  • Para cerrar la app correctamente usa el botón X de la ventana.
+    Si hay una consulta en curso, la app preguntará si deseas detenerla.
+
+  • No abras el archivo Excel de resultados mientras la consulta
+    está en curso — puede causar errores de escritura.
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  INSTELEC S.A.S — Uso interno
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
