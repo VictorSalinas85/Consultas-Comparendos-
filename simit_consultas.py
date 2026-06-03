@@ -1313,6 +1313,7 @@ _XPATHS_PAZ_SALVO_SIN_DATOS = [
     "//button[contains(normalize-space(.), 'Descargar paz y salvo')]",
     "//a[contains(normalize-space(.), 'Descargar paz y salvo')]",
     "//*[contains(normalize-space(.), 'Descargar paz y salvo')]",
+    "//*[contains(normalize-space(.), 'Paz y salvo') and (contains(normalize-space(.), 'Descargar') or contains(normalize-space(.), 'PDF'))]",
 ]
 
 
@@ -1322,7 +1323,10 @@ def descargar_paz_y_salvo(driver: webdriver.Chrome, query: str, sin_registros: b
     - Con registros: busca 'Guardar paz y salvo' dentro de la sección de resultados.
     - Sin registros: busca el botón directo 'Descargar paz y salvo' del panel inferior.
     """
-    xpaths = _XPATHS_PAZ_SALVO_SIN_DATOS if sin_registros else _XPATHS_PAZ_SALVO_CON_DATOS
+    if sin_registros:
+        xpaths = _XPATHS_PAZ_SALVO_SIN_DATOS + _XPATHS_PAZ_SALVO_CON_DATOS
+    else:
+        xpaths = _XPATHS_PAZ_SALVO_CON_DATOS
     return descargar_pdf(
         driver, query,
         xpaths_boton=xpaths,
@@ -1347,7 +1351,7 @@ def descargar_estado_cuenta(driver: webdriver.Chrome, query: str) -> Optional[Pa
 # ════════════════════════════════════════════════════════════
 
 @con_reintentos(max_intentos=CFG.max_reintentos, pausa=CFG.pausa_entre_reintentos)
-def consultar(driver: webdriver.Chrome, query: str) -> Dict:
+def consultar(driver: webdriver.Chrome, query: str, step_cb=None) -> Dict:
     """
     Realiza la consulta completa de una cédula/placa:
     búsqueda → extracción → descarga de PDFs.
@@ -1356,10 +1360,18 @@ def consultar(driver: webdriver.Chrome, query: str) -> Dict:
     descarga del Estado de Cuenta (el botón no existe en esa vista) y se usa
     el botón directo 'Descargar paz y salvo', evitando esperas de hasta 80 s.
     """
+    if step_cb:
+        step_cb("Abriendo pagina")
     abrir_pagina(driver)
+    if step_cb:
+        step_cb("Buscando en SIMIT")
     hacer_busqueda(driver, query)
+    if step_cb:
+        step_cb("Esperando resultado")
     estado = esperar_resultado(driver, query)
 
+    if step_cb:
+        step_cb("Extrayendo datos")
     resumen, comparendos_multas, acuerdos = _extraer_datos_estables(driver, query, estado)
     resumen["estado_espera"] = estado
     sin_datos = estado == "sin_registros" or resumen.get("sin_registros", False)
@@ -1368,6 +1380,8 @@ def consultar(driver: webdriver.Chrome, query: str) -> Dict:
     # Envuelto en try-except: un PDF fallido no debe cancelar la consulta
     pdf_paz = None
     try:
+        if step_cb:
+            step_cb("Descargando paz y salvo")
         pdf_paz = descargar_paz_y_salvo(driver, query, sin_registros=sin_datos)
         if pdf_paz:
             log.info("  ✔ Paz y salvo: %s", pdf_paz.name)
@@ -1380,9 +1394,13 @@ def consultar(driver: webdriver.Chrome, query: str) -> Dict:
     # Solo existe cuando hay comparendos/multas/acuerdos
     pdf_estado = None
     if sin_datos:
+        if step_cb:
+            step_cb("Sin registros: omitiendo estado de cuenta")
         log.info("  ↷ Sin registros — omitiendo Estado de Cuenta.")
     else:
         try:
+            if step_cb:
+                step_cb("Descargando estado de cuenta")
             pdf_estado = descargar_estado_cuenta(driver, query)
             if pdf_estado:
                 log.info("  ✔ Estado de cuenta: %s", pdf_estado.name)
@@ -1493,7 +1511,9 @@ def ejecutar(
     carpeta_salida: Optional[str] = None,
     log_cb=None,
     progreso_cb=None,
+    step_cb=None,
     detener: Optional[object] = None,
+    pausa: Optional[object] = None,
 ) -> Dict:
     """
     Punto de entrada para uso programático (GUI u otros scripts).
@@ -1509,8 +1529,12 @@ def ejecutar(
         Función llamada con cada evento de log.
     progreso_cb : callable(actual, total, query) | None
         Función llamada al iniciar cada consulta.
+    step_cb : callable(mensaje) | None
+        Función llamada con cada paso relevante del proceso.
     detener : threading.Event | None
         Cuando se activa, el loop termina limpiamente.
+    pausa : threading.Event | None
+        Cuando se activa, el loop espera hasta reanudar.
 
     Retorna
     -------
@@ -1523,6 +1547,13 @@ def ejecutar(
         if log_cb:
             try:
                 log_cb(nivel, msg)
+            except Exception:
+                pass
+
+    def _step(msg: str) -> None:
+        if step_cb:
+            try:
+                step_cb(msg)
             except Exception:
                 pass
 
@@ -1556,6 +1587,24 @@ def ejecutar(
     errores_rows: List[Dict] = []
     total_pesos_global = 0
 
+    pausado = False
+
+    def _esperar_si_pausado() -> bool:
+        nonlocal pausado
+        if pausa and pausa.is_set():
+            if not pausado:
+                _log("WARN", "⏸ Proceso en pausa por el usuario.")
+                _step("Pausado")
+                pausado = True
+            while pausa and pausa.is_set():
+                if detener and detener.is_set():
+                    return False
+                time.sleep(0.3)
+            _log("INFO", "▶ Proceso reanudado.")
+            _step("Reanudando")
+            pausado = False
+        return True
+
     queries = df_in[col].tolist()
     total = len(queries)
 
@@ -1566,8 +1615,13 @@ def ejecutar(
                 _log("WARN", "⏹ Proceso detenido por el usuario.")
                 break
 
+            if not _esperar_si_pausado():
+                _log("WARN", "⏹ Proceso detenido durante pausa.")
+                break
+
             query = str(query).strip()
             _log("INFO", f"[{i}/{total}] Consultando: {query}")
+            _step("Preparando consulta")
 
             if progreso_cb:
                 try:
@@ -1576,7 +1630,7 @@ def ejecutar(
                     pass
 
             try:
-                resultado = consultar(driver, query)
+                resultado = consultar(driver, query, step_cb=step_cb)
                 res = resultado["resumen"]
                 cm = resultado["comparendos_multas"]
                 ac = resultado["acuerdos"]
@@ -1631,6 +1685,7 @@ def ejecutar(
 
             pausa_aleatoria()
 
+    _step("Guardando resultados")
     guardar_excel(resumen_rows, comparendos_rows, acuerdos_rows, errores_rows)
 
     _log("INFO", "══════════════════════════════════")

@@ -8,6 +8,7 @@ import os
 import queue
 import math
 import sys
+import time
 import tempfile
 import threading
 import traceback
@@ -7906,6 +7907,9 @@ class SimitApp(tk.Tk):
         self._q        = queue.Queue()
         self._hilo: Optional[threading.Thread] = None
         self._stop_evt = threading.Event()
+        self._pause_evt = threading.Event()
+        self._paused = False
+        self._t_inicio: Optional[float] = None
         self._modo     = "individual"
 
         # Estado masivo
@@ -8082,6 +8086,48 @@ class SimitApp(tk.Tk):
                  font=("Segoe UI", 8),
                  bg=CARD2, fg=TXT_DIM).pack(anchor="w", pady=(6, 0))
 
+        # Seleccion de carpeta destino (individual)
+        dest = tk.Frame(self._panel_ind, bg=CARD2, pady=8)
+        dest.pack(fill="x", pady=(8, 2))
+        dest.columnconfigure(1, weight=1)
+        tk.Label(dest, text="Carpeta destino:",
+                 font=("Segoe UI", 9, "bold"),
+                 bg=CARD2, fg=TXT).grid(row=0, column=0, sticky="w", padx=(0, 8))
+        self._lbl_dest_ind = tk.Label(
+            dest, text="(sin seleccionar)",
+            font=("Consolas", 9), bg=BG, fg=TXT_DIM,
+            anchor="w", padx=8, pady=6)
+        self._lbl_dest_ind.grid(row=0, column=1, sticky="ew", padx=(0, 8))
+        tk.Button(dest,
+                  text="  📁  Seleccionar carpeta  ",
+                  command=self._seleccionar_destino,
+                  bg=ACCENT, fg="white", relief="flat",
+                  cursor="hand2",
+                  font=("Segoe UI", 9, "bold"),
+                  activebackground=ACC_H,
+                  padx=10, pady=8, bd=0
+                  ).grid(row=0, column=2, sticky="e")
+
+        acciones = tk.Frame(self._panel_ind, bg=CARD2, pady=6)
+        acciones.pack(fill="x")
+        self._btn_ini_ind = tk.Button(
+            acciones, text="  🔍  CONSULTAR  ",
+            command=self._iniciar,
+            bg=ACCENT, fg="white", relief="flat",
+            cursor="hand2",
+            font=("Segoe UI", 10, "bold"),
+            activebackground=ACC_H,
+            padx=16, pady=10, bd=0)
+        self._btn_ini_ind.pack(side="left", padx=(0, 8))
+        self._btn_det_ind = tk.Button(
+            acciones, text="  ⏸  PAUSAR  ",
+            command=self._pausar,
+            bg=BORDER, fg=TXT_DIM, relief="flat",
+            cursor="hand2",
+            font=("Segoe UI", 10, "bold"),
+            padx=16, pady=10, bd=0, state="disabled")
+        self._btn_det_ind.pack(side="left")
+
     # ── Panel Masivo ──────────────────────────────────────────────
     def _ui_panel_masivo(self):
         self._panel_mas = tk.Frame(self._contenedor, bg=BG, pady=4)
@@ -8158,8 +8204,50 @@ class SimitApp(tk.Tk):
             font=("Segoe UI", 9), bg=BG, fg=TXT_DIM)
         self._lbl_val.pack(anchor="w", pady=(2, 2))
 
+        # Seleccion de carpeta destino
+        dest = tk.Frame(self._panel_mas, bg=BG)
+        dest.pack(fill="x", pady=(6, 2))
+        dest.columnconfigure(1, weight=1)
+        tk.Label(dest, text="Carpeta destino:",
+                 font=("Segoe UI", 9, "bold"),
+                 bg=BG, fg=TXT).grid(row=0, column=0, sticky="w", padx=(0, 8))
+        self._lbl_dest_mas = tk.Label(
+            dest, text="(sin seleccionar)",
+            font=("Consolas", 9), bg=CARD2, fg=TXT_DIM,
+            anchor="w", padx=8, pady=6)
+        self._lbl_dest_mas.grid(row=0, column=1, sticky="ew", padx=(0, 8))
+        tk.Button(dest,
+                  text="  📁  Seleccionar carpeta  ",
+                  command=self._seleccionar_destino,
+                  bg=ACCENT, fg="white", relief="flat",
+                  cursor="hand2",
+                  font=("Segoe UI", 9, "bold"),
+                  activebackground=ACC_H,
+                  padx=10, pady=8, bd=0
+                  ).grid(row=0, column=2, sticky="e")
+
         self._frame_prev = tk.Frame(self._panel_mas, bg=BG)
         self._frame_prev.pack(fill="x")
+
+        # Acciones visibles dentro del panel masivo
+        acciones = tk.Frame(self._panel_mas, bg=BG, pady=8)
+        acciones.pack(fill="x")
+        self._btn_ini_mas = tk.Button(
+            acciones, text="  ▶  INICIAR CONSULTAS  ",
+            command=self._iniciar,
+            bg=BORDER, fg=TXT_DIM, relief="flat",
+            cursor="hand2",
+            font=("Segoe UI", 10, "bold"),
+            padx=16, pady=10, bd=0, state="disabled")
+        self._btn_ini_mas.pack(side="left", padx=(0, 8))
+        self._btn_det_mas = tk.Button(
+            acciones, text="  ⏸  PAUSAR  ",
+            command=self._pausar,
+            bg=BORDER, fg=TXT_DIM, relief="flat",
+            cursor="hand2",
+            font=("Segoe UI", 10, "bold"),
+            padx=16, pady=10, bd=0, state="disabled")
+        self._btn_det_mas.pack(side="left")
 
     # ── Stats ─────────────────────────────────────────────────────
     def _ui_stats(self):
@@ -8224,6 +8312,24 @@ class SimitApp(tk.Tk):
             orient="horizontal", mode="determinate", maximum=100)
         self._pb.pack(fill="x", pady=(6, 0))
 
+        bottom = tk.Frame(outer, bg=PANEL)
+        bottom.pack(fill="x", pady=(6, 0))
+        self._lbl_paso = tk.Label(
+            bottom, text="Paso: —",
+            font=("Segoe UI", 9),
+            bg=PANEL, fg=TXT_DIM, anchor="w")
+        self._lbl_paso.pack(side="left", fill="x", expand=True)
+        self._lbl_elapsed = tk.Label(
+            bottom, text="Tiempo: 00:00:00",
+            font=("Consolas", 9),
+            bg=PANEL, fg=TXT_DIM, anchor="e")
+        self._lbl_elapsed.pack(side="right", padx=(8, 0))
+        self._lbl_eta = tk.Label(
+            bottom, text="ETA: —",
+            font=("Consolas", 9),
+            bg=PANEL, fg=TXT_DIM, anchor="e")
+        self._lbl_eta.pack(side="right")
+
     # ── Consola ───────────────────────────────────────────────────
     def _ui_consola(self):
         outer = tk.Frame(self, bg=BG, padx=18, pady=6)
@@ -8274,8 +8380,8 @@ class SimitApp(tk.Tk):
         self._btn_ini.pack(side="left", padx=(0, 8))
 
         self._btn_det = tk.Button(
-            f, text="  ⏹  DETENER  ",
-            command=self._detener,
+            f, text="  ⏸  PAUSAR  ",
+            command=self._pausar,
             bg=BORDER, fg=TXT_DIM, relief="flat",
             cursor="hand2",
             font=("Segoe UI", 10, "bold"),
@@ -8338,8 +8444,13 @@ class SimitApp(tk.Tk):
                 self._btn_ini.config(
                     state="normal", bg=ACCENT, fg="white",
                     activebackground=ACC_H)
+                self._btn_ini_mas.config(
+                    state="normal", bg=ACCENT, fg="white",
+                    activebackground=ACC_H)
             else:
                 self._btn_ini.config(
+                    state="disabled", bg=BORDER, fg=TXT_DIM)
+                self._btn_ini_mas.config(
                     state="disabled", bg=BORDER, fg=TXT_DIM)
 
     # ═══════════════════════════════════════════════════════════════
@@ -8362,6 +8473,7 @@ class SimitApp(tk.Tk):
             w.destroy()
         self._mas_ok = False
         self._btn_ini.config(state="disabled", bg=BORDER, fg=TXT_DIM)
+        self._btn_ini_mas.config(state="disabled", bg=BORDER, fg=TXT_DIM)
         try:
             df5 = pd.read_excel(ruta, nrows=5, dtype=str)
             df5.columns = [str(c).strip().lower() for c in df5.columns]
@@ -8423,6 +8535,9 @@ class SimitApp(tk.Tk):
             self._btn_ini.config(
                 state="normal", bg=ACCENT, fg="white",
                 activebackground=ACC_H)
+            self._btn_ini_mas.config(
+                state="normal", bg=ACCENT, fg="white",
+                activebackground=ACC_H)
 
         except Exception as exc:
             ban = tk.Frame(self._frame_prev, bg=ERR_BG, padx=14, pady=8)
@@ -8460,13 +8575,9 @@ class SimitApp(tk.Tk):
                 return
 
         # ── Pedir carpeta de destino ANTES de ejecutar ────────────
-        carpeta = filedialog.askdirectory(
-            title="Selecciona dónde guardar los resultados",
-            initialdir=str(Path.home() / "Documents"),
-        )
-        if not carpeta:
-            return   # usuario canceló
-        self._carpeta_dest = carpeta
+        if not self._carpeta_dest:
+            if not self._seleccionar_destino():
+                return   # usuario canceló
 
         # Reset UI
         self._n_proc = self._n_ok = self._n_err = self._n_pesos = 0
@@ -8476,22 +8587,71 @@ class SimitApp(tk.Tk):
         self._lbl_pct.config(text="")
         self._limpiar_log()
         self._lbl_st.config(text="Iniciando…", fg=TXT)
-        self._log("INFO", f"Guardando resultados en: {carpeta}")
+        self._lbl_paso.config(text="Paso: —")
+        self._lbl_eta.config(text="ETA: —")
+        self._lbl_elapsed.config(text="Tiempo: 00:00:00")
+        self._log("INFO", f"Guardando resultados en: {self._carpeta_dest}")
         self._btn_ini.config(state="disabled", bg=BORDER, fg=TXT_DIM)
-        self._btn_det.config(state="normal", bg="#7f1d1d", fg="white",
-                             activebackground="#991b1b")
+        self._btn_ini_mas.config(state="disabled", bg=BORDER, fg=TXT_DIM)
+        if hasattr(self, "_btn_ini_ind"):
+            self._btn_ini_ind.config(state="disabled", bg=BORDER, fg=TXT_DIM)
+        self._btn_det.config(state="normal", text="  ⏸  PAUSAR  ",
+                             bg="#854d0e", fg="white",
+                             activebackground="#a16207")
+        self._btn_det_mas.config(state="normal", text="  ⏸  PAUSAR  ",
+                     bg="#854d0e", fg="white",
+                     activebackground="#a16207")
+        if hasattr(self, "_btn_det_ind"):
+            self._btn_det_ind.config(state="normal", text="  ⏸  PAUSAR  ",
+                                     bg="#854d0e", fg="white",
+                                     activebackground="#a16207")
         self._btn_abr.config(state="disabled", bg=BORDER, fg=TXT_DIM)
         self._btn_dl.config(state="disabled", bg=BORDER, fg=TXT_DIM)
         self._stop_evt.clear()
+        self._pause_evt.clear()
+        self._paused = False
+        self._t_inicio = time.monotonic()
         # Arrancar animación del robot (está en el header)
         self._robot.start()
         self._hilo = threading.Thread(target=self._worker, daemon=True)
         self._hilo.start()
 
-    def _detener(self):
-        self._stop_evt.set()
-        self._lbl_st.config(text="Deteniendo…", fg=WARN)
-        self._btn_det.config(state="disabled", bg=BORDER, fg=TXT_DIM)
+    def _pausar(self):
+        if not (self._hilo and self._hilo.is_alive()):
+            return
+
+        if not self._paused:
+            self._pause_evt.set()
+            self._paused = True
+            self._lbl_st.config(text="Pausado", fg=WARN)
+            self._lbl_paso.config(text="Paso: Pausado")
+            self._lbl_eta.config(text="ETA: —")
+            self._btn_det.config(text="  ▶  REANUDAR  ")
+            self._btn_det_mas.config(text="  ▶  REANUDAR  ")
+            if hasattr(self, "_btn_det_ind"):
+                self._btn_det_ind.config(text="  ▶  REANUDAR  ")
+        else:
+            self._pause_evt.clear()
+            self._paused = False
+            self._lbl_st.config(text="Reanudando…", fg=TXT)
+            self._btn_det.config(text="  ⏸  PAUSAR  ")
+            self._btn_det_mas.config(text="  ⏸  PAUSAR  ")
+            if hasattr(self, "_btn_det_ind"):
+                self._btn_det_ind.config(text="  ⏸  PAUSAR  ")
+
+    def _seleccionar_destino(self) -> bool:
+        carpeta = filedialog.askdirectory(
+            title="Selecciona dónde guardar los resultados",
+            initialdir=str(Path.home() / "Documents"),
+        )
+        if not carpeta:
+            return False
+        self._carpeta_dest = carpeta
+        if hasattr(self, "_lbl_dest_ind"):
+            self._lbl_dest_ind.config(text=carpeta, fg=TXT)
+        if hasattr(self, "_lbl_dest_mas"):
+            self._lbl_dest_mas.config(text=carpeta, fg=TXT)
+        return True
 
     def _abrir(self):
         if self._ruta_salida and Path(self._ruta_salida).exists():
@@ -8554,7 +8714,9 @@ class SimitApp(tk.Tk):
                 carpeta_salida=self._carpeta_dest,  # ← destino elegido
                 log_cb=lambda niv, msg: self._q.put(("log", niv, msg)),
                 progreso_cb=lambda a, t, q: self._q.put(("prog", a, t, q)),
+                step_cb=lambda msg: self._q.put(("step", msg)),
                 detener=self._stop_evt,
+                pausa=self._pause_evt,
             )
             self._q.put(("done", res))
         except Exception as exc:
@@ -8587,7 +8749,17 @@ class SimitApp(tk.Tk):
                         text=f"{pct}%  ({actual}/{total})")
                     self._lbl_st.config(
                         text=f"Consultando: {query}", fg=TXT)
+                    if self._t_inicio and actual:
+                        elapsed = time.monotonic() - self._t_inicio
+                        avg = elapsed / max(actual, 1)
+                        restante = avg * max(total - actual, 0)
+                        self._lbl_eta.config(text=f"ETA: {self._fmt_duracion(restante)}")
+                        self._lbl_elapsed.config(text=f"Tiempo: {self._fmt_duracion(elapsed)}")
                     self._act_stats()
+                elif k == "step":
+                    _, msg = item
+                    self._lbl_paso.config(text=f"Paso: {msg}")
+                    self._log("INFO", f"Paso: {msg}")
                 elif k == "done":
                     r = item[1]
                     self._ruta_salida = r.get("ruta_salida", "")
@@ -8597,7 +8769,13 @@ class SimitApp(tk.Tk):
                     self._pb["value"] = 100
                     self._lbl_pct.config(text="100%")
                     self._lbl_st.config(text="✔  Proceso finalizado", fg=OK)
+                    self._lbl_eta.config(text="ETA: 00:00:00")
+                    if self._t_inicio:
+                        elapsed = time.monotonic() - self._t_inicio
+                        self._lbl_elapsed.config(text=f"Tiempo: {self._fmt_duracion(elapsed)}")
                     self._act_stats()
+                    self._pause_evt.clear()
+                    self._paused = False
                     # Robot vuelve a idle
                     self._robot.stop()
                     txt_ini = ("  🔍  CONSULTAR  "
@@ -8608,7 +8786,22 @@ class SimitApp(tk.Tk):
                         bg=ACCENT, fg="white",
                         activebackground=ACC_H)
                     self._btn_det.config(
-                        state="disabled", bg=BORDER, fg=TXT_DIM)
+                        state="disabled", text="  ⏸  PAUSAR  ",
+                        bg=BORDER, fg=TXT_DIM)
+                    self._btn_ini_mas.config(
+                        state="normal", bg=ACCENT, fg="white",
+                        activebackground=ACC_H)
+                    self._btn_det_mas.config(
+                        state="disabled", text="  ⏸  PAUSAR  ",
+                        bg=BORDER, fg=TXT_DIM)
+                    if hasattr(self, "_btn_ini_ind"):
+                        self._btn_ini_ind.config(
+                            state="normal", bg=ACCENT, fg="white",
+                            activebackground=ACC_H)
+                    if hasattr(self, "_btn_det_ind"):
+                        self._btn_det_ind.config(
+                            state="disabled", text="  ⏸  PAUSAR  ",
+                            bg=BORDER, fg=TXT_DIM)
                     # Habilitar botones de resultado
                     if self._ruta_salida and Path(self._ruta_salida).exists():
                         self._btn_abr.config(
@@ -8640,7 +8833,15 @@ class SimitApp(tk.Tk):
                         state="normal", bg=ACCENT, fg="white",
                         activebackground=ACC_H)
                     self._btn_det.config(
-                        state="disabled", bg=BORDER, fg=TXT_DIM)
+                        state="disabled", text="  ⏸  PAUSAR  ",
+                        bg=BORDER, fg=TXT_DIM)
+                    self._btn_det_mas.config(
+                        state="disabled", text="  ⏸  PAUSAR  ",
+                        bg=BORDER, fg=TXT_DIM)
+                    if hasattr(self, "_btn_det_ind"):
+                        self._btn_det_ind.config(
+                            state="disabled", text="  ⏸  PAUSAR  ",
+                            bg=BORDER, fg=TXT_DIM)
                     # Robot vuelve a idle
                     self._robot.stop()
                     messagebox.showerror(
@@ -8818,6 +9019,13 @@ class SimitApp(tk.Tk):
         self._lbl_hora.config(
             text=datetime.now().strftime("  %d/%m/%Y  %H:%M:%S  "))
         self.after(1000, self._tick)
+
+    def _fmt_duracion(self, segundos: float) -> str:
+        total = max(0, int(segundos))
+        h = total // 3600
+        m = (total % 3600) // 60
+        s = total % 60
+        return f"{h:02d}:{m:02d}:{s:02d}"
 
     # ═══════════════════════════════════════════════════════════════
     #  AUTO-ACTUALIZACIÓN
